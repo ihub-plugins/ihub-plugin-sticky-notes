@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sticky Notes</title>
+  <link rel="stylesheet" href="/api/sticky-notes/assets/style.css?v=1">
+  <script src="/api/sticky-notes/assets/app.js?v=1" defer></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="search-wrap">
+        <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"></path>
+          <path d="M20 20l-4.2-4.2"></path>
+        </svg>
+        <input id="searchInput" class="search-input" type="text" autocomplete="off" spellcheck="false" />
+        <button id="clearSearchBtn" class="icon-btn search-clear" type="button" hidden aria-label="Clear">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+
+      <div class="tabs" id="viewTabs" role="tablist"></div>
+      <div class="color-dots" id="colorFilters" aria-label="Color filter"></div>
+
+      <button id="newNoteBtn" class="btn btn-primary" type="button">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
+        <span data-t="newNote"></span>
+      </button>
+    </header>
+
+    <main class="workspace">
+      <section class="board-pane" aria-label="Sticky notes board">
+        <div class="board-scroll" id="noteBoard"></div>
+      </section>
+
+      <section class="editor-pane" aria-label="Sticky note editor">
+        <div class="empty-editor" id="emptyEditor">
+          <div class="empty-mark">
+            <svg class="icon" viewBox="0 0 24 24">
+              <path d="M5 4h10l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path>
+              <path d="M14 4v4h4M8 12h8M8 16h5"></path>
+            </svg>
+          </div>
+          <p class="empty-title" data-t="emptyEditorTitle"></p>
+          <p class="empty-hint" data-t="emptyEditorHint"></p>
+          <button id="emptyNewBtn" class="btn btn-primary" type="button" style="margin-top:14px">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"></path></svg>
+            <span data-t="createFirst"></span>
+          </button>
+        </div>
+
+        <div class="paper-editor" id="paperEditor" data-color="butter" data-pattern="plain" hidden>
+          <div class="editor-toolbar">
+            <div class="swatch-group" id="editorSwatches"></div>
+            <div class="seg" id="patternSeg"></div>
+            <span class="spacer"></span>
+            <button id="wallToggleBtn" class="btn btn-sm wall-btn" type="button"></button>
+            <div class="seg" id="spanSeg" title="Wall card size"></div>
+          </div>
+
+          <div class="editor-title-row">
+            <input id="titleInput" class="title-input" type="text" maxlength="80" />
+            <div class="editor-mode-group">
+              <button id="addCheckBtn" class="btn btn-sm" type="button" data-t="addCheck"></button>
+              <button id="modeToggleBtn" class="btn btn-sm" type="button"></button>
+            </div>
+          </div>
+
+          <div class="checklist-bar" id="checklistBar" hidden>
+            <span id="checklistLabel"></span>
+            <div class="bar-track"><div class="bar-fill" id="checklistFill"></div></div>
+          </div>
+
+          <div class="editor-body-wrap">
+            <textarea id="contentInput" class="content-input" spellcheck="false"></textarea>
+            <div id="previewView" class="preview-view" hidden></div>
+          </div>
+
+          <div class="editor-foot">
+            <input id="tagsInput" class="tags-input" type="text" />
+            <span class="save-state" id="saveState"></span>
+            <div class="foot-actions">
+              <button id="pinBtn" class="icon-btn" type="button" title="Pin">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M9 3h6M12 3v8M7 20h10M12 11c-2.5 0-4 1.6-4 3.6 0 1.5.8 2.6 2 3.4V20h4v-2c1.2-.8 2-1.9 2-3.4 0-2-1.5-3.6-4-3.6z"></path></svg>
+              </button>
+              <button id="archiveBtn" class="icon-btn" type="button" title="Archive">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16v3H4zM6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9M10 14h4"></path></svg>
+              </button>
+              <button id="deleteBtn" class="btn btn-sm btn-danger-ghost" type="button"></button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar">
+      <div class="status-tip" data-t="wallTip"></div>
+      <div class="status-counts" id="statusCounts"></div>
+    </footer>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+</body>
+</html>

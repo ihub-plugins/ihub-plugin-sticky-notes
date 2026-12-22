@@ -1,0 +1,456 @@
+{
+  "schema": 1,
+  "id": "sticky-notes",
+  "name": "@name",
+  "icon": "edit",
+  "description": "@description",
+  "keywords": "sticky notes memo postit board wall card todo checklist 便利贴 便签 贴纸 备忘 信息墙 待办",
+  "kind": "third-party",
+  "trust": "full",
+  "version": "0.1.0",
+  "min_ihub": "0.1.0",
+  "license": "MIT",
+  "author": "Ink & Coin Studio",
+  "homepage": "https://inkandcoin.com",
+  "enable": {
+    "default": true
+  },
+  "config": [
+    {
+      "key": "default_color",
+      "type": "str",
+      "default": "butter",
+      "help": "@config.default_color"
+    },
+    {
+      "key": "default_pattern",
+      "type": "str",
+      "default": "plain",
+      "help": "@config.default_pattern"
+    },
+    {
+      "key": "max_wall_notes",
+      "type": "int",
+      "default": 8,
+      "help": "@config.max_wall_notes"
+    }
+  ],
+  "faces": {
+    "routes": [
+      {
+        "method": "GET",
+        "path": "/api/sticky-notes/notes",
+        "handler": "_route_list",
+        "params": [
+          {
+            "name": "q",
+            "type": "str",
+            "default": "",
+            "help": "@param.q"
+          },
+          {
+            "name": "color",
+            "type": "str",
+            "default": "",
+            "help": "@param.color"
+          },
+          {
+            "name": "on_wall",
+            "type": "bool",
+            "default": false,
+            "help": "@param.on_wall"
+          },
+          {
+            "name": "archived",
+            "type": "bool",
+            "default": false,
+            "help": "@param.archived"
+          },
+          {
+            "name": "limit",
+            "type": "int",
+            "default": 100,
+            "ge": 1,
+            "le": 300,
+            "help": "@param.limit"
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/sticky-notes/notes",
+        "handler": "_route_create",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "title",
+                "type": "str",
+                "default": "",
+                "help": "@param.title"
+              },
+              {
+                "name": "content",
+                "type": "str",
+                "default": "",
+                "help": "@param.content"
+              },
+              {
+                "name": "color",
+                "type": "str",
+                "default": "butter",
+                "help": "@param.color"
+              },
+              {
+                "name": "pattern",
+                "type": "str",
+                "default": "plain",
+                "help": "@param.pattern"
+              },
+              {
+                "name": "on_wall",
+                "type": "bool",
+                "default": true,
+                "help": "@param.on_wall"
+              },
+              {
+                "name": "span",
+                "type": "str",
+                "default": "sm",
+                "help": "@param.span"
+              },
+              {
+                "name": "tags",
+                "type": "list[str]",
+                "default": [],
+                "help": "@param.tags"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/sticky-notes/notes/{note_id}/update",
+        "handler": "_route_update",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "title",
+                "type": "str",
+                "nullable": true,
+                "default": null,
+                "help": "@param.title"
+              },
+              {
+                "name": "content",
+                "type": "str",
+                "nullable": true,
+                "default": null,
+                "help": "@param.content"
+              },
+              {
+                "name": "color",
+                "type": "str",
+                "nullable": true,
+                "default": null,
+                "help": "@param.color"
+              },
+              {
+                "name": "pattern",
+                "type": "str",
+                "nullable": true,
+                "default": null,
+                "help": "@param.pattern"
+              },
+              {
+                "name": "on_wall",
+                "type": "bool",
+                "nullable": true,
+                "default": null,
+                "help": "@param.on_wall"
+              },
+              {
+                "name": "span",
+                "type": "str",
+                "nullable": true,
+                "default": null,
+                "help": "@param.span"
+              },
+              {
+                "name": "pinned",
+                "type": "bool",
+                "nullable": true,
+                "default": null,
+                "help": "@param.pinned"
+              },
+              {
+                "name": "archived",
+                "type": "bool",
+                "nullable": true,
+                "default": null,
+                "help": "@param.archived"
+              },
+              {
+                "name": "tags",
+                "type": "list[str]",
+                "nullable": true,
+                "default": null,
+                "help": "@param.tags"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/api/sticky-notes/notes/{note_id}/sync",
+        "handler": "_route_sync",
+        "params": []
+      },
+      {
+        "method": "POST",
+        "path": "/api/sticky-notes/notes/{note_id}/toggle-check",
+        "handler": "_route_toggle_check",
+        "params": [
+          {
+            "name": "payload",
+            "in": "body",
+            "fields": [
+              {
+                "name": "line_index",
+                "type": "int",
+                "help": "@param.line_index"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/sticky-notes/notes/{note_id}",
+        "handler": "_route_delete",
+        "params": []
+      },
+      {
+        "method": "GET",
+        "path": "/api/sticky-notes/status",
+        "handler": "_route_status",
+        "params": []
+      },
+      {
+        "method": "GET",
+        "path": "/api/sticky-notes/assets/{name}",
+        "handler": "_route_asset",
+        "params": []
+      }
+    ],
+    "mcp": [
+      {
+        "name": "sticky_notes_list",
+        "description": "@mcp.list",
+        "handler": "mcp_list",
+        "params": [
+          {
+            "name": "q",
+            "type": "str",
+            "default": "",
+            "help": "@param.q"
+          },
+          {
+            "name": "on_wall",
+            "type": "bool",
+            "default": false,
+            "help": "@param.on_wall"
+          },
+          {
+            "name": "limit",
+            "type": "int",
+            "default": 20,
+            "help": "@param.limit"
+          }
+        ]
+      },
+      {
+        "name": "sticky_notes_create",
+        "description": "@mcp.create",
+        "handler": "mcp_create",
+        "params": [
+          {
+            "name": "content",
+            "type": "str",
+            "help": "@param.content"
+          },
+          {
+            "name": "title",
+            "type": "str",
+            "default": "",
+            "help": "@param.title"
+          },
+          {
+            "name": "color",
+            "type": "str",
+            "default": "butter",
+            "help": "@param.color"
+          },
+          {
+            "name": "on_wall",
+            "type": "bool",
+            "default": true,
+            "help": "@param.on_wall"
+          }
+        ]
+      },
+      {
+        "name": "sticky_notes_update",
+        "description": "@mcp.update",
+        "handler": "mcp_update",
+        "params": [
+          {
+            "name": "note_id",
+            "type": "int",
+            "help": "@param.note_id"
+          },
+          {
+            "name": "title",
+            "type": "str",
+            "nullable": true,
+            "default": null,
+            "help": "@param.title"
+          },
+          {
+            "name": "content",
+            "type": "str",
+            "nullable": true,
+            "default": null,
+            "help": "@param.content"
+          },
+          {
+            "name": "color",
+            "type": "str",
+            "nullable": true,
+            "default": null,
+            "help": "@param.color"
+          },
+          {
+            "name": "on_wall",
+            "type": "bool",
+            "nullable": true,
+            "default": null,
+            "help": "@param.on_wall"
+          }
+        ]
+      },
+      {
+        "name": "sticky_notes_delete",
+        "description": "@mcp.delete",
+        "handler": "mcp_delete",
+        "params": [
+          {
+            "name": "note_id",
+            "type": "int",
+            "help": "@param.note_id"
+          }
+        ]
+      }
+    ],
+    "cli": {
+      "command": "sticky",
+      "help": "@cli.help",
+      "subcommands": [
+        {
+          "name": "list",
+          "implicit": true,
+          "help": "@cli.list",
+          "handler": "_cli_list",
+          "params": [
+            {
+              "name": "q",
+              "type": "str",
+              "default": "",
+              "positional": true,
+              "nargs": "?",
+              "help": "@param.q"
+            }
+          ]
+        },
+        {
+          "name": "new",
+          "help": "@cli.new",
+          "handler": "_cli_new",
+          "params": [
+            {
+              "name": "content",
+              "type": "str",
+              "positional": true,
+              "nargs": "+",
+              "help": "@param.content"
+            },
+            {
+              "name": "title",
+              "type": "str",
+              "default": "",
+              "short": "t",
+              "help": "@param.title"
+            },
+            {
+              "name": "color",
+              "type": "str",
+              "default": "butter",
+              "short": "c",
+              "help": "@param.color"
+            }
+          ]
+        },
+        {
+          "name": "wall",
+          "help": "@cli.wall",
+          "handler": "_cli_wall",
+          "params": [
+            {
+              "name": "note_id",
+              "type": "int",
+              "positional": true,
+              "help": "@param.note_id"
+            }
+          ]
+        },
+        {
+          "name": "archive",
+          "help": "@cli.archive",
+          "handler": "_cli_archive",
+          "params": [
+            {
+              "name": "note_id",
+              "type": "int",
+              "positional": true,
+              "help": "@param.note_id"
+            }
+          ]
+        },
+        {
+          "name": "delete",
+          "help": "@cli.delete",
+          "handler": "_cli_delete",
+          "params": [
+            {
+              "name": "note_id",
+              "type": "int",
+              "positional": true,
+              "help": "@param.note_id"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "presentation": {
+    "launcher": true,
+    "panel": "panel/index.html"
+  }
+}
