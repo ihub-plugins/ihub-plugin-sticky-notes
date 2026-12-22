@@ -1078,7 +1078,10 @@ def _fetch_tiles(specs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         out[cid] = ok(
             summary=summary,
             status="ok",
-            updated_at=note["updated_at"],
+            # updated_at is the freshness clock of the fetch contract ("last successful sync"), not
+            # the note's edit time: an unchanged note is still fresh data every refresh. The edit
+            # time stays in embed.data.updated_at for the card's stamp/conflict check.
+            updated_at=time.time(),
             embed={
                 "html": WALL_CARD_HTML,
                 "data": {
