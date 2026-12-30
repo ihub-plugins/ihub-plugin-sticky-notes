@@ -15,12 +15,12 @@ import (
 )
 
 var (
-	validColors   = []string{"butter", "sage", "mist", "blush", "lavender", "paper"}
-	validPatterns = []string{"plain", "dots", "ruled"}
-	validSpans    = []string{"sm", "md", "lg"}
-	checkRe       = regexp.MustCompile(`^(\s*[-*]\s*\[)([ xX])(\]\s*)(.*)$`)
+	validColors    = []string{"butter", "sage", "mist", "blush", "lavender", "paper"}
+	validPatterns  = []string{"plain", "dots", "ruled"}
+	validSpans     = []string{"sm", "md", "lg"}
+	checkRe        = regexp.MustCompile(`^(\s*[-*]\s*\[)([ xX])(\]\s*)(.*)$`)
 	bulletPrefixRe = regexp.MustCompile(`^[-*]\s*\[[ xX]\]\s*`)
-	wallThemeRe   = regexp.MustCompile(`(?im)^\s*theme\s*:\s*['"]?(light|dark)['"]?\s*$`)
+	wallThemeRe    = regexp.MustCompile(`(?im)^\s*theme\s*:\s*['"]?(light|dark)['"]?\s*$`)
 )
 
 func inSet(val string, set []string) bool {
@@ -140,11 +140,6 @@ func toggleChecklistLine(content string, lineIndex int) string {
 
 func hostThemeSticky() string {
 	dir := kit.ConfigRoot()
-	if b, err := os.ReadFile(filepath.Join(dir, "wall.yaml")); err == nil {
-		if m := wallThemeRe.FindStringSubmatch(string(b)); m != nil {
-			return strings.ToLower(m[1])
-		}
-	}
 	if b, err := os.ReadFile(filepath.Join(dir, "ihub.yaml")); err == nil {
 		if m := wallThemeRe.FindStringSubmatch(string(b)); m != nil {
 			return strings.ToLower(m[1])
@@ -155,7 +150,11 @@ func hostThemeSticky() string {
 
 func readPluginConfig() map[string]any {
 	cfg := map[string]any{"default_color": "butter", "default_pattern": "plain", "max_wall_notes": 8}
-	raw, err := os.ReadFile(filepath.Join(kit.ConfigRoot(), "settings.json"))
+	cfgDir := strings.TrimSpace(os.Getenv("IHUB_DATA_DIR"))
+	if cfgDir == "" {
+		cfgDir = filepath.Join(kit.ConfigRoot(), "data", "sticky-notes")
+	}
+	raw, err := os.ReadFile(filepath.Join(cfgDir, "config.json"))
 	if err != nil {
 		return cfg
 	}
@@ -247,19 +246,19 @@ CREATE INDEX IF NOT EXISTS idx_sticky_active ON sticky_notes(archived, pinned DE
 }
 
 type noteRow struct {
-	ID         int64
-	Title      string
-	Content    string
-	Color      string
-	Pattern    string
-	OnWall     int
-	Span       string
-	Pinned     int
-	Archived   int
-	TagsJSON   string
-	SortOrder  int
-	CreatedAt  float64
-	UpdatedAt  float64
+	ID        int64
+	Title     string
+	Content   string
+	Color     string
+	Pattern   string
+	OnWall    int
+	Span      string
+	Pinned    int
+	Archived  int
+	TagsJSON  string
+	SortOrder int
+	CreatedAt float64
+	UpdatedAt float64
 }
 
 const cols = `id, title, content, color, pattern, on_wall, span, pinned, archived, tags_json, sort_order, created_at, updated_at`
@@ -291,8 +290,8 @@ func rowToMap(r *noteRow) map[string]any {
 		"color": cleanColor(r.Color, "butter"), "pattern": cleanPattern(r.Pattern, "plain"),
 		"on_wall": r.OnWall != 0, "span": cleanSpan(r.Span, "sm"),
 		"pinned": r.Pinned != 0, "archived": r.Archived != 0,
-		"tags": tagsOut,
-		"checklist": map[string]any{"total": chk["total"], "done": chk["done"]},
+		"tags":       tagsOut,
+		"checklist":  map[string]any{"total": chk["total"], "done": chk["done"]},
 		"created_at": r.CreatedAt, "updated_at": r.UpdatedAt,
 	}
 }

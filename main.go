@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"strconv"
+	"strings"
 	"time"
 
 	kit "ihub-plugin-sticky-notes/kit"
@@ -29,16 +29,16 @@ func getStore() *stickyStore {
 
 func wallLabels(locale string) map[string]any {
 	return map[string]any{
-		"edit":            tr(locale, "wall.edit", nil),
-		"done":            tr(locale, "wall.done", nil),
+		"edit":             tr(locale, "wall.edit", nil),
+		"done":             tr(locale, "wall.done", nil),
 		"titlePlaceholder": tr(locale, "wall.title_placeholder", nil),
-		"bodyPlaceholder": tr(locale, "wall.body_placeholder", nil),
-		"addTodo":         tr(locale, "wall.add_todo", nil),
-		"saving":          tr(locale, "wall.saving", nil),
-		"saved":           tr(locale, "wall.saved", nil),
-		"saveErr":         tr(locale, "wall.save_err", nil),
+		"bodyPlaceholder":  tr(locale, "wall.body_placeholder", nil),
+		"addTodo":          tr(locale, "wall.add_todo", nil),
+		"saving":           tr(locale, "wall.saving", nil),
+		"saved":            tr(locale, "wall.saved", nil),
+		"saveErr":          tr(locale, "wall.save_err", nil),
 		"quickPlaceholder": tr(locale, "wall.quick_placeholder", nil),
-		"quickSubmit":     tr(locale, "wall.quick_submit", nil),
+		"quickSubmit":      tr(locale, "wall.quick_submit", nil),
 	}
 }
 
