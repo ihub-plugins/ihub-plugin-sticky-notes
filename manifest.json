@@ -1,0 +1,33 @@
+{
+  "id": "sticky-notes",
+  "version": "1.0.0",
+  "name": {
+    "en": "Sticky Notes",
+    "zh-CN": "便利贴"
+  },
+  "description": {
+    "en": "Tactile stationery sticky notes with custom paper colors, checklists, and live wall cards.",
+    "zh-CN": "质感纸面便利贴，支持 6 种柔和纸色、待办勾选清单，并可直接贴在信息墙上。"
+  },
+  "icon": "file",
+  "command": [
+    "./sticky-notes"
+  ],
+  "transport": "auto",
+  "panel": "panel",
+  "cache_ttl_seconds": 30,
+  "idle_timeout_seconds": 120,
+  "api_prefixes": [
+    "/api/sticky-notes"
+  ],
+  "tiles": [
+    {
+      "id": "cells",
+      "title": {
+        "en": "Sticky Notes",
+        "zh-CN": "便利贴"
+      },
+      "path": "/tile/cells"
+    }
+  ]
+}
