@@ -9,7 +9,8 @@
     "en": "Tactile stationery sticky notes with custom paper colors, checklists, and live wall cards.",
     "zh-CN": "质感纸面便利贴，支持 6 种柔和纸色、待办勾选清单，并可直接贴在信息墙上。"
   },
-  "icon": "file",
+  "icon": "stickyNote",
+  "app_icon": "icon.svg",
   "command": [
     "./sticky-notes"
   ],
