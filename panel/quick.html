@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticky Notes</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: transparent; --fg: #1c1c1e; --muted: #6b7280; --line: #d1d5db;
+    --card: #ffffff; --accent: #2563eb; --chip: #f3f4f6;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --fg: #e5e7eb; --muted: #9ca3af; --line: #374151; --card: #1f2937; --accent: #60a5fa; --chip: #111827;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) { color-scheme: dark; --fg: #e5e7eb; --muted: #9ca3af; --line: #374151; --card: #1f2937; --accent: #60a5fa; --chip: #111827; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif; overflow: hidden; }
+  body { display: flex; flex-direction: column; }
+  .view { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 10px 12px; gap: 8px; }
+  [hidden] { display: none !important; }
+  .bar { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  input[type="text"] { flex: 1; min-width: 0; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--fg); font-size: 14px; }
+  input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+  button { border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 7px;
+    padding: 4px 9px; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  .list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; }
+  .note { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+  .note.is-sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .body-wrap { flex: 1; min-width: 0; }
+  .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preview { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta { display: inline-block; font-size: 11px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .hint, .status { color: var(--muted); font-size: 11.5px; flex-shrink: 0; }
+  .status.err { color: #dc2626; }
+  .empty { padding: 20px 8px; text-align: center; color: var(--muted); }
+
+  /* Expanded sticky-paper editor */
+  .paper { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 11px 13px;
+    border-radius: 11px; border: 1px solid var(--line); background: color-mix(in srgb, var(--paper, #eab308) 12%, var(--card)); }
+  .paper-top { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .swatches { display: flex; gap: 5px; align-items: center; margin-left: 4px; }
+  .swatch { width: 14px; height: 14px; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+  .swatch.is-on { border-color: var(--fg); }
+  .paper-title { width: 100%; padding: 5px 8px !important; font-size: 14px !important; font-weight: 600; background: transparent !important; border-color: transparent !important; }
+  .paper-title:focus { outline: none !important; background: rgba(127,127,127,.08) !important; }
+  .paper-body { flex: 1; min-height: 0; width: 100%; resize: none; padding: 6px 8px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; color: var(--fg); font: 13.5px/1.5 -apple-system, "PingFang SC", sans-serif; }
+  .paper-body:focus { outline: none; background: rgba(127,127,127,.08); border-color: transparent; }
+  .paper-foot { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .spacer { flex: 1; }
+  html[data-surface="launcher"] #q { display: none !important; }
+  html[data-surface="launcher"] .bar { justify-content: flex-end; }
+</style>
+</head>
+<body>
+  <div id="listView" class="view">
+    <div class="bar">
+      <input id="q" type="text" autocomplete="off" spellcheck="false" />
+      <button id="newBtn" class="primary" type="button"></button>
+    </div>
+    <div id="list" class="list"></div>
+    <div id="status" class="status"></div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div id="editView" class="view" hidden>
+    <div class="paper" id="paper">
+      <div class="paper-top">
+        <button id="backListBtn" type="button"></button>
+        <div class="swatches" id="swatches"></div>
+        <span class="spacer"></span>
+        <button id="wallBtn" type="button"></button>
+        <button id="saveBtn" class="primary" type="button"></button>
+      </div>
+      <input id="titleInput" class="paper-title" type="text" autocomplete="off" spellcheck="false" maxlength="80" />
+      <textarea id="bodyInput" class="paper-body" spellcheck="false"></textarea>
+      <div class="paper-foot">
+        <span class="status" id="editStatus"></span>
+        <span class="spacer"></span>
+        <button id="editPasteBtn" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const STRINGS = {
+  en: {
+    placeholder: 'Filter notes… (⌘N to create)',
+    newBtn: 'New (⌘N)', pasteBtn: 'Paste', created: 'Created', loadFailed: 'Failed to load notes',
+    hint: '↑↓ Select · Enter edit · ⌘P paste to previous app · Esc back',
+    empty: 'No notes match.',
+    wallTag: 'Wall',
+    backList: '← Notes', save: 'Save', saved: 'Saved', saving: 'Saving…', unsaved: 'Editing…', saveErr: 'Save failed',
+    wallOn: 'On wall', wallOff: 'Pin to wall', pasteBody: 'Paste body (⌘P)',
+    titlePh: 'Title (optional)', bodyPh: 'Write something… (⌘↵ save & close editor)',
+    editHint: '',
+  },
+  'zh-CN': {
+    placeholder: '搜索便签…（⌘N 新建）',
+    newBtn: '新建 (⌘N)', pasteBtn: '粘贴', created: '已新建', loadFailed: '加载便签失败',
+    hint: '↑↓ 选择 · Enter 展开编辑 · ⌘P 粘贴到原应用 · Esc 返回',
+    empty: '没有匹配的便签。',
+    wallTag: '墙',
+    backList: '← 返回列表', save: '保存', saved: '已自动保存', saving: '保存中…', unsaved: '编辑中…', saveErr: '保存失败',
+    wallOn: '已上墙（点击取下）', wallOff: '贴到信息墙', pasteBody: '粘贴正文 (⌘P)',
+    titlePh: '标题（可选）', bodyPh: '写点什么…（⌘↵ 保存收起，Esc 保存返回列表）',
+  },
+};
+const COLORS = [
+  ['butter', '#eab308'], ['sage', '#22c55e'], ['mist', '#0ea5e9'],
+  ['blush', '#ec4899'], ['lavender', '#a855f7'], ['paper', '#94a3b8'],
+];
+const COLOR_MAP = Object.fromEntries(COLORS);
+
+const params = new URLSearchParams(location.search);
+if (params.get('surface') === 'launcher') document.documentElement.dataset.surface = 'launcher';
+const parentOrigin = (() => {
+  try {
+    if (location.ancestorOrigins && location.ancestorOrigins[0]) return location.ancestorOrigins[0];
+    return new URL(document.referrer).origin || '*';
+  } catch { return '*'; }
+})();
+const tellHost = (msg) => { if (window.parent !== window) window.parent.postMessage(msg, parentOrigin); };
+
+let lang = 'en';
+const t = (k) => (STRINGS[lang] && STRINGS[lang][k]) || STRINGS.en[k] || k;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let mode = 'list'; // 'list' | 'edit'
+let items = [];
+let sel = 0;
+let loading = false;
+let editNote = null; // { id, title, content, color, on_wall }
+let saveTimer = null;
+let savingPromise = null;
+let dirty = false;
+
+function plainText(n) {
+  const body = String(n.content || '').replace(/^\s*[-*]\s*\[[ xX]\]\s*/gm, '');
+  const title = String(n.title || '').trim();
+  if (title && body) return title + '\n' + body;
+  return body || title || String(n.preview || '');
+}
+
+function paintLabels() {
+  $('q').placeholder = t('placeholder');
+  $('newBtn').textContent = t('newBtn');
+  $('hint').textContent = t('hint');
+  $('backListBtn').textContent = t('backList');
+  $('saveBtn').textContent = t('save');
+  $('titleInput').placeholder = t('titlePh');
+  $('bodyInput').placeholder = t('bodyPh');
+  $('editPasteBtn').textContent = t('pasteBody');
+  if (editNote) {
+    $('wallBtn').textContent = editNote.on_wall ? t('wallOn') : t('wallOff');
+    $('wallBtn').className = editNote.on_wall ? 'on' : '';
+  }
+  renderSwatches();
+}
+
+function renderSwatches() {
+  const cur = editNote ? editNote.color : 'butter';
+  $('swatches').innerHTML = COLORS.map(([k, hex]) =>
+    `<button type="button" class="swatch${k === cur ? ' is-on' : ''}" data-color="${k}" style="background:${hex}" title="${k}"></button>`
+  ).join('');
+  $('swatches').querySelectorAll('.swatch').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (!editNote) return;
+      editNote.color = b.dataset.color;
+      $('paper').style.setProperty('--paper', COLOR_MAP[editNote.color] || '#eab308');
+      markDirty();
+      renderSwatches();
+    });
+  });
+}
+
+function showStatus(msg, isErr) {
+  $('status').textContent = msg || '';
+  $('status').className = isErr ? 'status err' : 'status';
+}
+
+function renderList() {
+  if (!items.length) {
+    $('list').innerHTML = `<div class="empty">${esc(t('empty'))}</div>`;
+    return;
+  }
+  $('list').innerHTML = items.map((n, i) => {
+    const body = String(n.content || '').replace(/^\s*[-*]\s*\[[ xX]\]\s*/gm, ' ').replace(/\s+/g, ' ').trim();
+    const color = COLOR_MAP[n.color] || COLOR_MAP.butter;
+    return `<div class="note${i === sel ? ' is-sel' : ''}" data-idx="${i}">
+      <span class="dot" style="background:${color}"></span>
+      <div class="body-wrap">
+        <div class="title">${esc(n.title || body.slice(0, 32) || '—')}${n.on_wall ? `<span class="meta">${esc(t('wallTag'))}</span>` : ''}</div>
+        <div class="preview">${esc(body || n.title || '')}</div>
+      </div>
+      <button type="button" data-paste="${i}">${esc(t('pasteBtn'))}</button>
+    </div>`;
+  }).join('');
+
+  $('list').querySelectorAll('.note').forEach((el) => {
+    const idx = Number(el.dataset.idx);
+    el.addEventListener('click', (ev) => {
+      if (ev.target.closest('button')) return;
+      sel = idx;
+      openEditor(items[idx]);
+    });
+  });
+  $('list').querySelectorAll('[data-paste]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const n = items[Number(btn.dataset.paste)];
+      if (n) tellHost({ type: 'ihub:paste', text: plainText(n), auto_paste: true });
+    });
+  });
+  const active = $('list').querySelector('.note.is-sel');
+  if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+}
+
+let listSeq = 0;
+async function loadList() {
+  const mySeq = ++listSeq;
+  loading = true;
+  const q = $('q').value.trim();
+  try {
+    const res = await fetch(`/api/sticky-notes/notes?q=${encodeURIComponent(q)}&limit=60`, { cache: 'no-store' });
+    const body = await res.json().catch(() => ({}));
+    if (mySeq !== listSeq) return;
+    if (res.ok && body.ok !== false) {
+      items = Array.isArray(body.items) ? body.items : [];
+      if (sel >= items.length) sel = 0;
+      showStatus('');
+    } else {
+      showStatus(body.error || t('loadFailed'), true);
+    }
+  } catch (e) {
+    showStatus(`${t('loadFailed')}: ${e}`, true);
+  } finally {
+    if (mySeq === listSeq) {
+      loading = false;
+      renderList();
+    }
+  }
+}
+
+let searchTimer = null;
+$('q').addEventListener('input', () => {
+  if (searchTimer) clearTimeout(searchTimer);
+  searchTimer = setTimeout(loadList, 150);
+});
+
+function openEditor(note) {
+  if (note) {
+    editNote = { id: note.id, title: note.title || '', content: note.content || '', color: note.color || 'butter', on_wall: !!note.on_wall };
+  } else {
+    editNote = { id: null, title: '', content: $('q').value.trim(), color: 'butter', on_wall: false };
+  }
+  dirty = false;
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  mode = 'edit';
+  $('listView').hidden = true;
+  $('editView').hidden = false;
+  $('titleInput').value = editNote.title;
+  $('bodyInput').value = editNote.content;
+  $('paper').style.setProperty('--paper', COLOR_MAP[editNote.color] || '#eab308');
+  $('editStatus').textContent = editNote.id ? t('saved') : '';
+  paintLabels();
+  setTimeout(() => {
+    if (editNote && editNote.id) $('bodyInput').focus();
+    else $('titleInput').focus();
+  }, 20);
+}
+
+async function saveNow() {
+  if (!editNote) return true;
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (savingPromise) await savingPromise;
+  if (!dirty) return true;
+  dirty = false;
+  const snapshot = { title: editNote.title, content: editNote.content, color: editNote.color, on_wall: editNote.on_wall };
+  $('editStatus').textContent = t('saving');
+  savingPromise = (async () => {
+    try {
+      if (!editNote.id) {
+        if (!snapshot.content.trim() && !snapshot.title.trim()) return false;
+        const res = await fetch('/api/sticky-notes/notes', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.ok === false || !body.note) throw new Error(body.error || t('saveErr'));
+        editNote.id = body.note.id;
+      } else {
+        const res = await fetch(`/api/sticky-notes/notes/${editNote.id}/update`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(snapshot),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.ok === false) throw new Error(body.error || t('saveErr'));
+      }
+      $('editStatus').textContent = t('saved');
+      return true;
+    } catch (e) {
+      dirty = true;
+      $('editStatus').textContent = t('saveErr') + ': ' + e.message;
+      $('editStatus').className = 'status err';
+      return false;
+    } finally {
+      savingPromise = null;
+    }
+  })();
+  return savingPromise;
+}
+
+function markDirty() {
+  if (!editNote) return;
+  dirty = true;
+  $('editStatus').className = 'status';
+  $('editStatus').textContent = t('unsaved');
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { saveNow(); }, 650);
+}
+
+async function backToList() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  await saveNow();
+  editNote = null;
+  mode = 'list';
+  $('editView').hidden = true;
+  $('listView').hidden = false;
+  paintLabels();
+  await loadList();
+  setTimeout(() => $('q').focus(), 20);
+}
+
+async function pasteFromEditor() {
+  if (!editNote) return;
+  await saveNow();
+  const text = plainText(editNote);
+  if (text) tellHost({ type: 'ihub:paste', text, auto_paste: true });
+}
+
+$('titleInput').addEventListener('input', () => { if (editNote) { editNote.title = $('titleInput').value; markDirty(); } });
+$('bodyInput').addEventListener('input', () => { if (editNote) { editNote.content = $('bodyInput').value; markDirty(); } });
+$('wallBtn').addEventListener('click', () => {
+  if (!editNote) return;
+  editNote.on_wall = !editNote.on_wall;
+  paintLabels();
+  markDirty();
+});
+$('backListBtn').addEventListener('click', backToList);
+$('saveBtn').addEventListener('click', backToList);
+$('editPasteBtn').addEventListener('click', pasteFromEditor);
+$('newBtn').addEventListener('click', () => openEditor(null));
+
+window.addEventListener('keydown', (e) => {
+  if (mode === 'edit') {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); backToList(); return; }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); backToList(); return; }
+    if (e.key.toLowerCase() === 'p' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pasteFromEditor(); return; }
+    return;
+  }
+  // List mode
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tellHost({ type: 'ihub:back' }); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); if (items.length) { sel = (sel + 1) % items.length; renderList(); } }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); if (items.length) { sel = (sel - 1 + items.length) % items.length; renderList(); } }
+  else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openEditor(null); }
+  else if (e.key === 'Enter') { e.preventDefault(); if (items[sel]) openEditor(items[sel]); }
+  else if (e.key.toLowerCase() === 'n' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openEditor(null); }
+  else if (e.key.toLowerCase() === 'p' && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault();
+    if (items[sel]) tellHost({ type: 'ihub:paste', text: plainText(items[sel]), auto_paste: true });
+  }
+}, true);
+
+function applyTheme(theme) {
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+}
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  const m = e.data;
+  if (!m || typeof m !== 'object') return;
+  if (m.type === 'ihub:theme') applyTheme(m.theme);
+  if (m.type === 'ihub:focus-input') {
+    if (mode === 'edit') $('bodyInput').focus();
+    else $('q').focus();
+  }
+  if (m.type === 'ihub:init') {
+    applyTheme(m.theme);
+    if ((m.lang === 'en' || m.lang === 'zh-CN') && m.lang !== lang) {
+      lang = m.lang;
+      document.documentElement.lang = lang;
+      paintLabels();
+      if (mode === 'list') renderList();
+    }
+  }
+  if (m.type === 'ihub:query-change') {
+    if (mode === 'list') {
+      $('q').value = typeof m.query === 'string' ? m.query : '';
+      loadList();
+    }
+  }
+  if (m.type === 'ihub:command-submit') {
+    if (mode === 'edit') backToList();
+    else if (items[sel]) openEditor(items[sel]);
+    else openEditor(null);
+  }
+});
+
+lang = navigator.language && navigator.language.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+document.documentElement.lang = lang;
+paintLabels();
+loadList();
+window.addEventListener('load', () => {
+  tellHost({ type: 'ihub:ready' });
+  setTimeout(() => { if (mode === 'list') $('q').focus(); }, 40);
+});
+</script>
+</body>
+</html>
