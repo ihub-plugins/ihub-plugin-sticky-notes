@@ -84,6 +84,22 @@ func TestStoreCRUDAndChecklist(t *testing.T) {
 		t.Fatalf("sync route failed: %d %s", recSync.Code, recSync.Body.String())
 	}
 
+	// CLI checklist creation & list-detail fields
+	reqCreate := httptest.NewRequest(http.MethodPost, "/api/sticky-notes/notes", strings.NewReader(`{"title":"买菜","content":"牛奶\n鸡蛋","checklist":true}`))
+	reqCreate.Header.Set("X-IHub-Locale", "zh-CN")
+	recCreate := httptest.NewRecorder()
+	mux.ServeHTTP(recCreate, reqCreate)
+	if recCreate.Code != 200 || !strings.Contains(recCreate.Body.String(), "- [ ] 牛奶") || !strings.Contains(recCreate.Body.String(), `"text":"✓ 已新建便利贴`) {
+		t.Fatalf("checklist CLI create failed: %d %s", recCreate.Code, recCreate.Body.String())
+	}
+
+	reqList := httptest.NewRequest(http.MethodGet, "/api/sticky-notes/notes?q=买菜", nil)
+	recList := httptest.NewRecorder()
+	mux.ServeHTTP(recList, reqList)
+	if recList.Code != 200 || !strings.Contains(recList.Body.String(), `"detail":"# 买菜`) || !strings.Contains(recList.Body.String(), `"badge":"0/2"`) {
+		t.Fatalf("list-detail fields missing: %d %s", recList.Code, recList.Body.String())
+	}
+
 	// Delete
 	deleted, _ := s.DeleteNote(id)
 	if !deleted {

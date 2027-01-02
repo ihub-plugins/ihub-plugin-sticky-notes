@@ -148,6 +148,7 @@ func NewHandler() http.Handler {
 	})
 
 	mux.HandleFunc("GET /api/sticky-notes/notes", func(w http.ResponseWriter, r *http.Request) {
+		locale := kit.Locale(r)
 		q := r.URL.Query()
 		limit := 100
 		if n, err := strconv.Atoi(q.Get("limit")); err == nil {
@@ -164,7 +165,43 @@ func NewHandler() http.Handler {
 			kit.WriteJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		out := map[string]any{"ok": true, "counts": data["counts"], "items": data["items"]}
+		rawItems, _ := data["items"].([]map[string]any)
+		var textLines []string
+		for _, item := range rawItems {
+			title := stringsTrim(strVal(item["title"]))
+			preview := stringsTrim(strVal(item["preview"]))
+			content := strVal(item["content"])
+			if title == "" {
+				title = clip(preview, 32)
+			}
+			if title == "" {
+				title = tr(locale, "tile.untitled", nil)
+			}
+			chk := mapMap(item["checklist"])
+			chkTotal := intVal(chk["total"])
+			chkDone := intVal(chk["done"])
+			badge := strVal(item["color"])
+			if chkTotal > 0 {
+				badge = anyIntStr(chkDone) + "/" + anyIntStr(chkTotal)
+			}
+			item["subtitle"] = clip(preview, 80)
+			item["badge"] = badge
+			item["copy"] = stringsTrim(content)
+			if item["copy"] == "" {
+				item["copy"] = title
+			}
+			item["detail"] = "# " + title + "\n\n" + content
+			textLines = append(textLines, "["+anyIntStr(intVal(item["id"]))+"] "+title+" — "+clip(preview, 60))
+		}
+		textOut := strings.Join(textLines, "\n")
+		if textOut == "" {
+			if kit.IsZh(locale) {
+				textOut = "没有找到匹配的便利贴。"
+			} else {
+				textOut = "No sticky notes found."
+			}
+		}
+		out := map[string]any{"ok": true, "counts": data["counts"], "items": rawItems, "text": textOut}
 		kit.WriteJSON(w, http.StatusOK, out)
 	})
 
@@ -178,6 +215,17 @@ func NewHandler() http.Handler {
 		if stringsTrim(title) == "" && stringsTrim(content) == "" {
 			kit.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": tr(locale, "err.empty", nil)})
 			return
+		}
+		if boolVal(body["checklist"]) && stringsTrim(content) != "" {
+			lines := strings.Split(content, "\n")
+			for i, l := range lines {
+				trimmed := strings.TrimSpace(l)
+				if trimmed == "" || strings.HasPrefix(trimmed, "- [") || strings.HasPrefix(trimmed, "* [") {
+					continue
+				}
+				lines[i] = "- [ ] " + trimmed
+			}
+			content = strings.Join(lines, "\n")
 		}
 		onWall := true
 		if v, exists := body["on_wall"]; exists && v != nil {
@@ -196,7 +244,14 @@ func NewHandler() http.Handler {
 			kit.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": tr(locale, "err.empty", nil)})
 			return
 		}
-		kit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "note": note})
+		preview := clip(firstNonEmptyStr(title, stringsTrim(content)), 48)
+		var createdText string
+		if kit.IsZh(locale) {
+			createdText = "✓ 已新建便利贴 #" + anyIntStr(intVal(note["id"])) + "：" + preview
+		} else {
+			createdText = "✓ Created sticky note #" + anyIntStr(intVal(note["id"])) + ": " + preview
+		}
+		kit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "note": note, "text": createdText})
 	})
 
 	mux.HandleFunc("POST /api/sticky-notes/notes/{note_id}/update", func(w http.ResponseWriter, r *http.Request) {

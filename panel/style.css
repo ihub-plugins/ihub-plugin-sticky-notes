@@ -106,6 +106,9 @@ html, body {
 .app { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 
 /* ---- Topbar ---- */
+.brand { display: flex; align-items: center; gap: 8px; flex: none; }
+.brand .app-icon { width: 26px; height: 26px; display: block; flex: none; }
+.brand-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
 .topbar {
   display: flex; align-items: center; gap: 10px; padding: 10px 14px;
   border-bottom: 1px solid var(--ink-line); background: var(--ink-1); flex-wrap: wrap;
@@ -342,6 +345,12 @@ html, body {
 }
 .prev-chk.done .prev-box { background: var(--p-ac); color: var(--p-bg); }
 .prev-chk.done .prev-txt { text-decoration: line-through; color: var(--p-muted); }
+.prev-inp {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+  color: var(--p-ink); font: inherit; font-size: 13.5px; line-height: 1.6; padding: 0;
+}
+.prev-chk.done .prev-inp { text-decoration: line-through; color: var(--p-muted); }
+.prev-inp::placeholder { color: var(--p-muted); opacity: .6; }
 
 .editor-foot {
   display: flex; align-items: center; gap: 8px; padding: 9px 14px;

@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sticky Notes</title>
+  <link rel="icon" type="image/svg+xml" href="app-icon.svg">
   <link rel="stylesheet" href="/api/sticky-notes/assets/style.css?v=1">
   <script src="/api/sticky-notes/assets/app.js?v=1" defer></script>
 </head>
 <body>
   <div class="app">
     <header class="topbar">
+      <div class="brand">
+        <img class="app-icon" src="app-icon.svg" alt="" width="26" height="26" />
+        <span class="brand-title" data-t="appTitle"></span>
+      </div>
       <div class="search-wrap">
         <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z"></path>
@@ -56,6 +61,7 @@
             <div class="swatch-group" id="editorSwatches"></div>
             <div class="seg" id="patternSeg"></div>
             <span class="spacer"></span>
+            <button id="desktopPopBtn" class="btn btn-sm" type="button"></button>
             <button id="wallToggleBtn" class="btn btn-sm wall-btn" type="button"></button>
             <div class="seg" id="spanSeg" title="Wall card size"></div>
           </div>

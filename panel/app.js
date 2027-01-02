@@ -9,6 +9,7 @@
       tabAll: "All",
       tabWall: "On Wall",
       tabArchived: "Archived",
+      appTitle: "Sticky Notes",
       newNote: "New Note",
       createFirst: "Create First Note",
       emptyBoard: "No sticky notes here yet.",
@@ -25,10 +26,12 @@
       span_lg: "L",
       onWall: "On Wall",
       pinToWall: "Pin to Wall",
+      pinToDesktop: "Pin to Desktop",
+      desktopPinnedMsg: "Opened as desktop sticky card",
       wallBadge: "Wall",
       addCheck: "+ Checklist",
       modePreview: "Checklist View",
-      modeEdit: "Edit",
+      modeEdit: "Markdown",
       delete: "Delete",
       confirmDelete: "Confirm?",
       saved: "Saved",
@@ -50,6 +53,7 @@
       tabAll: "全部",
       tabWall: "已上墙",
       tabArchived: "已归档",
+      appTitle: "便利贴",
       newNote: "新建便利贴",
       createFirst: "新建第一张便利贴",
       emptyBoard: "这里还没有便利贴。",
@@ -66,10 +70,12 @@
       span_lg: "大",
       onWall: "已在信息墙",
       pinToWall: "贴到信息墙",
+      pinToDesktop: "贴到桌面",
+      desktopPinnedMsg: "已撕出为桌面便利贴",
       wallBadge: "信息墙",
       addCheck: "+ 待办项",
-      modePreview: "勾选视图",
-      modeEdit: "编辑正文",
+      modePreview: "互动清单",
+      modeEdit: "源码编辑",
       delete: "删除",
       confirmDelete: "确认删除？",
       saved: "已自动保存",
@@ -98,11 +104,40 @@
     colorFilter: "",
     q: "",
     selectedId: null,
-    previewMode: false,
+    previewMode: true,
     deleteArmed: false,
     deleteTimer: null,
     saveTimer: null,
   };
+
+  const bc = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ihub-sticky-notes") : null;
+  function broadcastNoteChange(id) {
+    if (bc && id) bc.postMessage({ type: "note-updated", id, updated_at: Date.now() });
+  }
+  function popoutNoteToDesktop(note) {
+    if (!note) return;
+    const path = `card.html?id=${note.id}`;
+    const payload = {
+      type: "ihub:popout",
+      path,
+      title: note.title || t("untitled"),
+      width: 290,
+      height: 315,
+      frameless: true,
+      always_on_top: true,
+      state_key: `sticky-notes:${note.id}`,
+    };
+    if (window.parent !== window) {
+      let targetOrigin = "*";
+      try {
+        if (document.referrer) targetOrigin = new URL(document.referrer).origin;
+      } catch {}
+      window.parent.postMessage(payload, targetOrigin);
+    } else {
+      window.open(path, `sticky-card-${note.id}`, "popup,width=290,height=315");
+    }
+    toast(t("desktopPinnedMsg"));
+  }
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
@@ -274,6 +309,7 @@
     const wallBtn = $("wallToggleBtn");
     wallBtn.classList.toggle("is-on", Boolean(note.on_wall));
     wallBtn.textContent = note.on_wall ? `★ ${t("onWall")}` : `+ ${t("pinToWall")}`;
+    $("desktopPopBtn").textContent = `↗ ${t("pinToDesktop")}`;
 
     if (document.activeElement !== $("titleInput")) $("titleInput").value = note.title || "";
     if (document.activeElement !== $("contentInput")) $("contentInput").value = note.content || "";
@@ -302,21 +338,100 @@
     $("deleteBtn").classList.toggle("btn-danger-armed", state.deleteArmed);
   }
 
-  function renderPreview(note) {
-    const lines = String(note.content || "").split(/\r?\n/);
-    $("previewView").innerHTML = lines
-      .map((raw, idx) => {
-        const m = raw.match(/^\s*[-*]\s*\[([ xX])\]\s*(.*)$/);
-        if (m) {
-          const done = m[1].toLowerCase() === "x";
-          return `<div class="prev-chk ${done ? "done" : ""}" data-toggle-line="${idx}"><span class="prev-box">${
-            done ? "✓" : ""
-          }</span><span class="prev-txt">${inlineFmt(m[2])}</span></div>`;
+  function renderPreview(note, focusIdx = -1) {
+    const rawLines = String(note.content || "").split(/\r?\n/);
+    const lines = rawLines.map((raw) => {
+      const m = raw.match(/^\s*[-*]\s*\[([ xX])\]\s?(.*)$/);
+      if (m) return { kind: "check", done: m[1].toLowerCase() === "x", text: m[2] };
+      return { kind: "text", text: raw };
+    });
+    if (!lines.length) lines.push({ kind: "text", text: "" });
+    const serialize = () =>
+      lines.map((l) => (l.kind === "check" ? `- [${l.done ? "x" : " "}] ${l.text}` : l.text)).join("\n");
+
+    const container = $("previewView");
+    container.innerHTML = "";
+    lines.forEach((line, idx) => {
+      const row = document.createElement("div");
+      row.className = "prev-chk" + (line.kind === "check" && line.done ? " done" : "");
+
+      if (line.kind === "check") {
+        const box = document.createElement("span");
+        box.className = "prev-box";
+        box.textContent = line.done ? "✓" : "";
+        box.addEventListener("click", (e) => {
+          e.stopPropagation();
+          toggleCheckLine(idx);
+        });
+        row.appendChild(box);
+      }
+
+      const inp = document.createElement("input");
+      inp.type = "text";
+      inp.className = "prev-inp";
+      inp.value = line.text;
+      inp.placeholder = line.kind === "check" ? t("addCheck") : idx === 0 ? t("contentPlaceholder").split("\n")[0] : "";
+      inp.addEventListener("input", () => {
+        lines[idx].text = inp.value;
+        if (line.kind === "text" && /^\s*[-*]\s*\[([ xX])\]\s/.test(inp.value)) {
+          const m = inp.value.match(/^\s*[-*]\s*\[([ xX])\]\s(.*)$/);
+          if (m) {
+            lines[idx] = { kind: "check", done: m[1].toLowerCase() === "x", text: m[2] };
+            note.content = serialize();
+            $("contentInput").value = note.content;
+            scheduleAutosave();
+            renderPreview(note, idx);
+            return;
+          }
         }
-        if (!raw.trim()) return '<div style="height:6px"></div>';
-        return `<div class="prev-line">${inlineFmt(raw)}</div>`;
-      })
-      .join("");
+        note.content = serialize();
+        $("contentInput").value = note.content;
+        scheduleAutosave();
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter") {
+          e.preventDefault();
+          lines.splice(idx + 1, 0, { kind: line.kind === "check" ? "check" : "text", done: false, text: "" });
+          note.content = serialize();
+          $("contentInput").value = note.content;
+          scheduleAutosave();
+          renderPreview(note, idx + 1);
+        } else if (e.key === "Backspace" && inp.value === "" && lines.length > 1) {
+          e.preventDefault();
+          if (line.kind === "check") {
+            lines[idx] = { kind: "text", text: "" };
+            note.content = serialize();
+            $("contentInput").value = note.content;
+            scheduleAutosave();
+            renderPreview(note, idx);
+          } else {
+            lines.splice(idx, 1);
+            note.content = serialize();
+            $("contentInput").value = note.content;
+            scheduleAutosave();
+            renderPreview(note, Math.max(0, idx - 1));
+          }
+        } else if (e.key === "ArrowUp" && idx > 0) {
+          e.preventDefault();
+          container.querySelectorAll(".prev-inp")[idx - 1]?.focus();
+        } else if (e.key === "ArrowDown" && idx < lines.length - 1) {
+          e.preventDefault();
+          container.querySelectorAll(".prev-inp")[idx + 1]?.focus();
+        }
+      });
+      row.appendChild(inp);
+      container.appendChild(row);
+    });
+
+    if (focusIdx >= 0) {
+      const inputs = container.querySelectorAll(".prev-inp");
+      const target = inputs[Math.min(focusIdx, inputs.length - 1)];
+      if (target) {
+        target.focus();
+        target.selectionStart = target.selectionEnd = target.value.length;
+      }
+    }
   }
 
   async function loadNotes({ keepSelection = true } = {}) {
@@ -379,6 +494,7 @@
       if (idx >= 0 && res.note) {
         state.notes[idx] = res.note;
       }
+      broadcastNoteChange(id);
       $("saveState").textContent = t("saved");
       if (!silent) {
         await loadNotes();
@@ -433,6 +549,7 @@
       });
       const idx = state.notes.findIndex((n) => n.id === note.id);
       if (idx >= 0 && res.note) state.notes[idx] = res.note;
+      broadcastNoteChange(note.id);
       renderBoard();
       renderEditor();
     } catch (err) {
@@ -532,6 +649,10 @@
     patchNote(note.id, { span: btn.dataset.setSpan });
   });
 
+  $("desktopPopBtn").addEventListener("click", () => {
+    popoutNoteToDesktop(currentNote());
+  });
+
   $("wallToggleBtn").addEventListener("click", async () => {
     const note = currentNote();
     if (!note) return;
@@ -543,14 +664,36 @@
   $("addCheckBtn").addEventListener("click", () => {
     const note = currentNote();
     if (!note) return;
-    state.previewMode = false;
-    renderEditor();
-    const ta = $("contentInput");
-    const prefix = ta.value && !ta.value.endsWith("\n") ? "\n" : "";
-    ta.value = ta.value + prefix + "- [ ] ";
-    ta.focus();
-    ta.selectionStart = ta.selectionEnd = ta.value.length;
+    const prefix = note.content && !note.content.endsWith("\n") ? "\n" : "";
+    note.content = (note.content || "") + prefix + "- [ ] ";
+    $("contentInput").value = note.content;
+    if (state.previewMode) {
+      const count = note.content.split(/\r?\n/).length;
+      renderPreview(note, count - 1);
+    } else {
+      const ta = $("contentInput");
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = ta.value.length;
+    }
     scheduleAutosave();
+  });
+
+  $("contentInput").addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter") {
+      const ta = $("contentInput");
+      const pos = ta.selectionStart;
+      const before = ta.value.slice(0, pos);
+      const lineStart = before.lastIndexOf("\n") + 1;
+      const curLine = before.slice(lineStart);
+      if (/^\s*[-*]\s*\[[ xX]\]\s/.test(curLine)) {
+        e.preventDefault();
+        const insert = "\n- [ ] ";
+        ta.value = ta.value.slice(0, pos) + insert + ta.value.slice(ta.selectionEnd);
+        ta.selectionStart = ta.selectionEnd = pos + insert.length;
+        scheduleAutosave();
+      }
+    }
   });
 
   $("modeToggleBtn").addEventListener("click", () => {
@@ -595,6 +738,15 @@
     hostTheme = m.theme;
     applyTheme(m.theme);
   });
+
+  if (bc) {
+    bc.addEventListener("message", (e) => {
+      const m = e.data;
+      if (m && m.type === "note-updated") {
+        loadNotes({ keepSelection: true });
+      }
+    });
+  }
 
   window.addEventListener("storage", (e) => {
     if (e.key === "ihub.lang" && e.newValue) {

@@ -79,6 +79,7 @@
         <button id="backListBtn" type="button"></button>
         <div class="swatches" id="swatches"></div>
         <span class="spacer"></span>
+        <button id="editDesktopBtn" type="button"></button>
         <button id="wallBtn" type="button"></button>
         <button id="saveBtn" class="primary" type="button"></button>
       </div>
@@ -96,23 +97,23 @@
 const STRINGS = {
   en: {
     placeholder: 'Filter notes… (⌘N to create)',
-    newBtn: 'New (⌘N)', pasteBtn: 'Paste', created: 'Created', loadFailed: 'Failed to load notes',
-    hint: '↑↓ Select · Enter edit · ⌘P paste to previous app · Esc back',
+    newBtn: 'New (⌘N)', pasteBtn: 'Paste', popoutBtn: 'Desktop', created: 'Created', loadFailed: 'Failed to load notes',
+    hint: '↑↓ Select · Enter edit · ⌘⇧P pin to desktop · ⌘P paste · Esc back',
     empty: 'No notes match.',
     wallTag: 'Wall',
     backList: '← Notes', save: 'Save', saved: 'Saved', saving: 'Saving…', unsaved: 'Editing…', saveErr: 'Save failed',
-    wallOn: 'On wall', wallOff: 'Pin to wall', pasteBody: 'Paste body (⌘P)',
+    wallOn: 'On wall', wallOff: 'Pin to wall', desktopBtn: '↗ Desktop', pasteBody: 'Paste body (⌘P)',
     titlePh: 'Title (optional)', bodyPh: 'Write something… (⌘↵ save & close editor)',
     editHint: '',
   },
   'zh-CN': {
     placeholder: '搜索便签…（⌘N 新建）',
-    newBtn: '新建 (⌘N)', pasteBtn: '粘贴', created: '已新建', loadFailed: '加载便签失败',
-    hint: '↑↓ 选择 · Enter 展开编辑 · ⌘P 粘贴到原应用 · Esc 返回',
+    newBtn: '新建 (⌘N)', pasteBtn: '粘贴', popoutBtn: '贴桌面', created: '已新建', loadFailed: '加载便签失败',
+    hint: '↑↓ 选择 · Enter 编辑 · ⌘⇧P 贴到桌面 · ⌘P 粘贴 · Esc 返回',
     empty: '没有匹配的便签。',
     wallTag: '墙',
     backList: '← 返回列表', save: '保存', saved: '已自动保存', saving: '保存中…', unsaved: '编辑中…', saveErr: '保存失败',
-    wallOn: '已上墙（点击取下）', wallOff: '贴到信息墙', pasteBody: '粘贴正文 (⌘P)',
+    wallOn: '已上墙', wallOff: '贴信息墙', desktopBtn: '↗ 贴桌面', pasteBody: '粘贴正文 (⌘P)',
     titlePh: '标题（可选）', bodyPh: '写点什么…（⌘↵ 保存收起，Esc 保存返回列表）',
   },
 };
@@ -162,6 +163,7 @@ function paintLabels() {
   $('titleInput').placeholder = t('titlePh');
   $('bodyInput').placeholder = t('bodyPh');
   $('editPasteBtn').textContent = t('pasteBody');
+  $('editDesktopBtn').textContent = t('desktopBtn');
   if (editNote) {
     $('wallBtn').textContent = editNote.on_wall ? t('wallOn') : t('wallOff');
     $('wallBtn').className = editNote.on_wall ? 'on' : '';
@@ -204,6 +206,7 @@ function renderList() {
         <div class="title">${esc(n.title || body.slice(0, 32) || '—')}${n.on_wall ? `<span class="meta">${esc(t('wallTag'))}</span>` : ''}</div>
         <div class="preview">${esc(body || n.title || '')}</div>
       </div>
+      <button type="button" data-popout="${i}">${esc(t('popoutBtn'))}</button>
       <button type="button" data-paste="${i}">${esc(t('pasteBtn'))}</button>
     </div>`;
   }).join('');
@@ -214,6 +217,13 @@ function renderList() {
       if (ev.target.closest('button')) return;
       sel = idx;
       openEditor(items[idx]);
+    });
+  });
+  $('list').querySelectorAll('[data-popout]').forEach((btn) => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const n = items[Number(btn.dataset.popout)];
+      if (n) popoutToDesktop(n);
     });
   });
   $('list').querySelectorAll('[data-paste]').forEach((btn) => {
@@ -307,6 +317,9 @@ async function saveNow() {
         if (!res.ok || body.ok === false) throw new Error(body.error || t('saveErr'));
       }
       $('editStatus').textContent = t('saved');
+      if (typeof BroadcastChannel !== 'undefined' && editNote && editNote.id) {
+        try { new BroadcastChannel('ihub-sticky-notes').postMessage({ type: 'note-updated', id: editNote.id }); } catch {}
+      }
       return true;
     } catch (e) {
       dirty = true;
@@ -341,12 +354,32 @@ async function backToList() {
   setTimeout(() => $('q').focus(), 20);
 }
 
+function popoutToDesktop(n) {
+  if (!n || !n.id) return;
+  tellHost({
+    type: 'ihub:popout',
+    path: `card.html?id=${n.id}`,
+    title: n.title || 'Sticky Note',
+    width: 290,
+    height: 315,
+    frameless: true,
+    always_on_top: true,
+    state_key: `sticky-notes:${n.id}`,
+  });
+}
+
 async function pasteFromEditor() {
   if (!editNote) return;
   await saveNow();
   const text = plainText(editNote);
   if (text) tellHost({ type: 'ihub:paste', text, auto_paste: true });
 }
+
+$('editDesktopBtn').addEventListener('click', async () => {
+  if (!editNote) return;
+  await saveNow();
+  if (editNote && editNote.id) popoutToDesktop(editNote);
+});
 
 $('titleInput').addEventListener('input', () => { if (editNote) { editNote.title = $('titleInput').value; markDirty(); } });
 $('bodyInput').addEventListener('input', () => { if (editNote) { editNote.content = $('bodyInput').value; markDirty(); } });
@@ -365,6 +398,11 @@ window.addEventListener('keydown', (e) => {
   if (mode === 'edit') {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); backToList(); return; }
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); backToList(); return; }
+    if (e.key.toLowerCase() === 'p' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+      e.preventDefault();
+      (async () => { await saveNow(); if (editNote && editNote.id) popoutToDesktop(editNote); })();
+      return;
+    }
     if (e.key.toLowerCase() === 'p' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); pasteFromEditor(); return; }
     return;
   }
@@ -375,6 +413,10 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openEditor(null); }
   else if (e.key === 'Enter') { e.preventDefault(); if (items[sel]) openEditor(items[sel]); }
   else if (e.key.toLowerCase() === 'n' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); openEditor(null); }
+  else if (e.key.toLowerCase() === 'p' && (e.metaKey || e.ctrlKey) && e.shiftKey) {
+    e.preventDefault();
+    if (items[sel]) popoutToDesktop(items[sel]);
+  }
   else if (e.key.toLowerCase() === 'p' && (e.metaKey || e.ctrlKey)) {
     e.preventDefault();
     if (items[sel]) tellHost({ type: 'ihub:paste', text: plainText(items[sel]), auto_paste: true });

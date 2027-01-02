@@ -16,12 +16,104 @@
   ],
   "transport": "auto",
   "panel": "panel",
-  "launcher": { "quick_panel": "panel/quick.html" },
+  "launcher": {
+    "quick_panel": "panel/quick.html",
+    "accepts": ["text", "url"]
+  },
   "cache_ttl_seconds": 30,
   "idle_timeout_seconds": 120,
   "api_prefixes": [
     "/api/sticky-notes"
   ],
+  "cli": {
+    "command": "note",
+    "help": {
+      "en": "Create and browse sticky notes",
+      "zh-CN": "新建与浏览便利贴"
+    },
+    "subcommands": [
+      {
+        "name": "new",
+        "help": {
+          "en": "Create a sticky note (default when omitted)",
+          "zh-CN": "新建一条便利贴（省略子命令时的默认动作）"
+        },
+        "implicit": true,
+        "method": "POST",
+        "path": "/api/sticky-notes/notes",
+        "params": [
+          {
+            "name": "content",
+            "positional": true,
+            "nargs": "+",
+            "join": " ",
+            "help": {
+              "en": "Note text",
+              "zh-CN": "便利贴内容"
+            }
+          },
+          {
+            "name": "title",
+            "short": "t",
+            "help": {
+              "en": "Optional note title",
+              "zh-CN": "可选标题"
+            }
+          },
+          {
+            "name": "color",
+            "choices": ["butter", "sage", "mist", "blush", "lavender", "paper"],
+            "help": {
+              "en": "Paper color",
+              "zh-CN": "纸面颜色"
+            }
+          },
+          {
+            "name": "checklist",
+            "short": "c",
+            "type": "bool",
+            "default": false,
+            "help": {
+              "en": "Format content as a checklist item",
+              "zh-CN": "自动格式化为待办勾选清单项"
+            }
+          }
+        ]
+      },
+      {
+        "name": "list",
+        "help": {
+          "en": "List and filter sticky notes",
+          "zh-CN": "列出并搜索便利贴"
+        },
+        "method": "GET",
+        "path": "/api/sticky-notes/notes",
+        "render": "list-detail",
+        "params": [
+          {
+            "name": "q",
+            "positional": true,
+            "nargs": "?",
+            "default": "",
+            "help": {
+              "en": "Optional search keyword",
+              "zh-CN": "可选搜索关键词"
+            }
+          },
+          {
+            "name": "limit",
+            "short": "n",
+            "type": "int",
+            "default": 20,
+            "help": {
+              "en": "Max notes to return",
+              "zh-CN": "最多返回条数"
+            }
+          }
+        ]
+      }
+    ]
+  },
   "tiles": [
     {
       "id": "cells",

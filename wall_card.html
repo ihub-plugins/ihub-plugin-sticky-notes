@@ -347,6 +347,7 @@
     <input class="title-input" id="titleInput" type="text" maxlength="120" />
     <div class="head-tools">
       <span class="progress-pill" id="prog" hidden></span>
+      <button class="mini-btn edit-btn" id="popoutBtn" type="button" title="Pin to Desktop">↗</button>
       <button class="mini-btn edit-btn" id="editBtn" type="button"></button>
     </div>
   </div>
@@ -395,6 +396,21 @@
       parent.postMessage({ type: 'ihub:cell-action', id, method, path, body, refresh }, '*')
     })
   }
+
+  $('popoutBtn').addEventListener('click', (e) => {
+    e.stopPropagation()
+    if (!state.id) return
+    parent.postMessage({
+      type: 'ihub:popout',
+      path: 'card.html?id=' + state.id,
+      title: state.title || 'Sticky Note',
+      width: 290,
+      height: 315,
+      frameless: true,
+      always_on_top: true,
+      state_key: 'sticky-notes:' + state.id,
+    }, '*')
+  })
 
   const state = {
     empty: true,

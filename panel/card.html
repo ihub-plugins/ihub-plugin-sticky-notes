@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sticky Note</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #2b2619; --bd: #4e4226; --ink: #f6f1e3; --muted: #b8ae97;
+    --accent: #e6b85c; --fold: rgba(255,255,255,.07); --tex: rgba(255,255,255,.055);
+    --tag-bg: rgba(255,255,255,.08); --hover: rgba(255,255,255,.09);
+    --btn-bg: rgba(255,255,255,.10); --btn-hover: rgba(255,255,255,.18);
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #fbf4dc; --bd: #e7d59c; --ink: #2a2416; --muted: #6e634b;
+    --accent: #b47d19; --fold: rgba(0,0,0,.06); --tex: rgba(0,0,0,.055);
+    --tag-bg: rgba(0,0,0,.06); --hover: rgba(0,0,0,.055);
+    --btn-bg: rgba(0,0,0,.06); --btn-hover: rgba(0,0,0,.12);
+  }
+  :root[data-color="sage"] { --bg:#182720; --bd:#2b4639; --ink:#ecf6ef; --muted:#9bb5a6; --accent:#5fd8a4; }
+  :root[data-theme="light"][data-color="sage"] { --bg:#eaf4ec; --bd:#bfd8c5; --ink:#172b20; --muted:#4f6b5b; --accent:#2b6e4a; }
+
+  :root[data-color="mist"] { --bg:#172330; --bd:#2b4058; --ink:#edf4fa; --muted:#9cb1c4; --accent:#9bb6cc; }
+  :root[data-theme="light"][data-color="mist"] { --bg:#e9f1f8; --bd:#bdd2e5; --ink:#162636; --muted:#506478; --accent:#1c3b57; }
+
+  :root[data-color="blush"] { --bg:#2b1b1f; --bd:#4c2d35; --ink:#faedf0; --muted:#c4a1a9; --accent:#f095a4; }
+  :root[data-theme="light"][data-color="blush"] { --bg:#faecee; --bd:#e6c2c8; --ink:#361820; --muted:#78515b; --accent:#9f3a4d; }
+
+  :root[data-color="lavender"] { --bg:#211d2e; --bd:#3b3354; --ink:#f2effa; --muted:#ada4c4; --accent:#bfaef2; }
+  :root[data-theme="light"][data-color="lavender"] { --bg:#f1eef9; --bd:#cfc5e8; --ink:#221b38; --muted:#5e5478; --accent:#5b4396; }
+
+  :root[data-color="paper"] { --bg:#202227; --bd:#353942; --ink:#f6f3ec; --muted:#a6a39b; --accent:#c5c2b8; }
+  :root[data-theme="light"][data-color="paper"] { --bg:#faf8f2; --bd:#dfd9cc; --ink:#1a1b1e; --muted:#5c5f66; --accent:#4e5158; }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body {
+    height: 100%; margin: 0; padding: 0; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font: 13px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .sheet {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bg);
+    border: 1px solid var(--bd);
+    overflow: hidden;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--accent);
+    opacity: .72;
+    pointer-events: none;
+  }
+  .sheet[data-pattern="dots"] {
+    background-image: radial-gradient(var(--tex) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+  .sheet[data-pattern="ruled"] {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 23px,
+      var(--tex) 23px,
+      var(--tex) 24px
+    );
+    background-position: 0 34px;
+  }
+
+  /* Dedicated native macOS top drag strip (matches InvisibleTitleBarHeight: 20) */
+  .drag-strip {
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: grab;
+    user-select: none;
+    flex: none;
+  }
+  .drag-strip:active { cursor: grabbing; }
+  .drag-pill {
+    width: 32px;
+    height: 3.5px;
+    border-radius: 99px;
+    background: var(--muted);
+    opacity: .32;
+    transition: opacity 150ms ease, width 150ms ease;
+  }
+  .sheet:hover .drag-pill { opacity: .62; width: 42px; }
+
+  /* Controls row sits below the 20px drag strip so clicks never conflict with window drag */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    height: 26px;
+    padding: 0 8px 2px 10px;
+    user-select: none;
+    flex: none;
+  }
+  .swatches, .win-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .swatches {
+    opacity: .35;
+    transition: opacity 150ms ease;
+  }
+  .sheet:hover .swatches, .sheet:focus-within .swatches { opacity: 1; }
+
+  .dot {
+    width: 10px; height: 10px;
+    border-radius: 99px;
+    border: 1.5px solid transparent;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 120ms ease;
+  }
+  .dot:hover { transform: scale(1.22); }
+  .dot.on { border-color: var(--ink); }
+  .dot[data-c="butter"] { background: #e6c667; }
+  .dot[data-c="sage"] { background: #6cc99b; }
+  .dot[data-c="mist"] { background: #89aecb; }
+  .dot[data-c="blush"] { background: #e396a3; }
+  .dot[data-c="lavender"] { background: #b5a3e8; }
+  .dot[data-c="paper"] { background: #b8b5ad; }
+
+  .wbtn {
+    width: 22px; height: 22px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .wbtn:hover { background: var(--hover); color: var(--ink); }
+  .wbtn.is-on { color: var(--accent); background: var(--tag-bg); }
+  .wbtn svg {
+    width: 13px; height: 13px;
+    fill: none; stroke: currentColor; stroke-width: 1.9;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+
+  .title-wrap {
+    padding: 0 12px 4px;
+    flex: none;
+  }
+  .title-input {
+    width: 100%;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    padding: 2px 4px;
+    margin-left: -4px;
+    border-radius: 5px;
+  }
+  .title-input::placeholder { color: var(--muted); opacity: .65; font-weight: 500; }
+  .title-input:hover, .title-input:focus { background: var(--hover); }
+
+  .prog-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px 6px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+  .prog-track {
+    flex: 1;
+    height: 3.5px;
+    border-radius: 99px;
+    background: var(--tag-bg);
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 99px;
+    transition: width 160ms ease;
+  }
+
+  .body-area {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* Hybrid interactive lines */
+  .hybrid-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2px 12px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    scrollbar-width: thin;
+  }
+  .hybrid-list::-webkit-scrollbar { width: 5px; }
+  .hybrid-list::-webkit-scrollbar-thumb { background: var(--tag-bg); border-radius: 4px; }
+
+  .h-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    min-height: 24px;
+    padding: 1px 4px;
+    margin: 0 -4px;
+    border-radius: 5px;
+  }
+  .h-row:focus-within { background: var(--hover); }
+  .h-chk {
+    width: 15px; height: 15px;
+    margin-top: 4px;
+    border-radius: 4px;
+    border: 1.5px solid var(--accent);
+    background: transparent;
+    color: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 0;
+    cursor: pointer;
+    flex: none;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .h-row.done .h-chk { background: var(--accent); color: var(--bg); }
+  .h-inp {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 1px 0;
+  }
+  .h-row.done .h-inp { text-decoration: line-through; color: var(--muted); }
+  .h-inp::placeholder { color: var(--muted); opacity: .6; }
+
+  .raw-editor {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    outline: none;
+    resize: none;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.7;
+    padding: 2px 12px 10px;
+  }
+  .raw-editor::placeholder { color: var(--muted); opacity: .65; }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 10px 7px;
+    border-top: 1px solid var(--bd);
+    background: var(--tag-bg);
+    font-size: 11px;
+    color: var(--muted);
+    flex: none;
+  }
+  .foot-btns { display: flex; align-items: center; gap: 4px; }
+  .pill-btn {
+    border: 0;
+    border-radius: 5px;
+    background: var(--btn-bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: 11px;
+    padding: 2px 7px;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  .pill-btn:hover { background: var(--btn-hover); }
+  .pill-btn.is-on { color: var(--accent); }
+  .status-txt { font-size: 11px; color: var(--muted); white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div class="sheet" id="sheet" data-pattern="plain">
+    <div class="drag-strip" id="dragStrip" title="Drag to move">
+      <span class="drag-pill"></span>
+    </div>
+    <div class="toolbar">
+      <div class="swatches" id="swatches"></div>
+      <div class="win-actions">
+        <button type="button" class="wbtn is-on" id="pinTopBtn" title="Always on top">
+          <svg viewBox="0 0 24 24"><path d="M9 3h6M12 3v8M7 20h10M12 11c-2.5 0-4 1.6-4 3.6 0 1.5.8 2.6 2 3.4V20h4v-2c1.2-.8 2-1.9 2-3.4 0-2-1.5-3.6-4-3.6z"/></svg>
+        </button>
+        <button type="button" class="wbtn" id="openFullBtn" title="Open in Sticky Notes">
+          <svg viewBox="0 0 24 24"><path d="M14 5h5v5"/><path d="M10 14 19 5"/><path d="M19 14v5H5V5h5"/></svg>
+        </button>
+        <button type="button" class="wbtn" id="closeBtn" title="Close">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="title-wrap">
+      <input type="text" class="title-input" id="titleInput" maxlength="80" />
+    </div>
+
+    <div class="prog-row" id="progRow" hidden>
+      <span id="progLabel"></span>
+      <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+    </div>
+
+    <div class="body-area">
+      <div class="hybrid-list" id="hybridList"></div>
+      <textarea class="raw-editor" id="rawEditor" spellcheck="false" hidden></textarea>
+    </div>
+
+    <div class="foot">
+      <div class="foot-btns">
+        <button type="button" class="pill-btn" id="addCheckBtn">+ Todo</button>
+        <button type="button" class="pill-btn" id="modeBtn">Raw</button>
+      </div>
+      <span class="status-txt" id="statusTxt"></span>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const COLORS = ['butter', 'sage', 'mist', 'blush', 'lavender', 'paper'];
+  const STRINGS = {
+    en: {
+      titlePh: 'Sticky note title…',
+      bodyPh: 'Write something…',
+      todoPh: 'To-do item…',
+      addCheck: '+ Todo',
+      modeRaw: 'Markdown',
+      modeHybrid: 'Checklist',
+      pinOn: 'Pinned above all windows (click to unpin)',
+      pinOff: 'Normal window layer (click to pin on top)',
+      openFull: 'Open in Sticky Notes',
+      close: 'Close card',
+      saving: 'Saving…',
+      saved: 'Saved',
+      doneCount: '{done}/{total}',
+      notFound: 'Note not found',
+    },
+    'zh-CN': {
+      titlePh: '便利贴标题…',
+      bodyPh: '写点什么…',
+      todoPh: '待办事项…',
+      addCheck: '+ 待办',
+      modeRaw: '源码',
+      modeHybrid: '清单',
+      pinOn: '当前置顶浮窗（点击取消置顶）',
+      pinOff: '当前普通窗口层（点击置顶）',
+      openFull: '在完整面板中打开',
+      close: '关闭纸条',
+      saving: '保存中…',
+      saved: '已保存',
+      doneCount: '{done}/{total}',
+      notFound: '未找到该便利贴',
+    },
+  };
+
+  const API_BASE = location.pathname.startsWith('/plugins/sticky-notes/panel') ? '/plugins/sticky-notes/panel' : '';
+  const apiUrl = (p) => API_BASE + p;
+  const $ = (id) => document.getElementById(id);
+
+  let lang = 'zh-CN';
+  let note = null;
+  let rawMode = false;
+  let pinnedTop = true;
+  let saveTimer = null;
+  const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ihub-sticky-notes') : null;
+
+  const t = (k, vars = {}) => {
+    const table = STRINGS[lang] || STRINGS.en;
+    return (table[k] || STRINGS.en[k] || k).replace(/\{(\w+)\}/g, (_, key) => (key in vars ? vars[key] : `{${key}}`));
+  };
+
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+  }
+
+  function paintChrome() {
+    $('titleInput').placeholder = t('titlePh');
+    $('rawEditor').placeholder = t('bodyPh');
+    $('addCheckBtn').textContent = t('addCheck');
+    $('modeBtn').textContent = rawMode ? t('modeHybrid') : t('modeRaw');
+    $('modeBtn').classList.toggle('is-on', rawMode);
+    $('pinTopBtn').classList.toggle('is-on', pinnedTop);
+    $('pinTopBtn').title = pinnedTop ? t('pinOn') : t('pinOff');
+    $('openFullBtn').title = t('openFull');
+    $('closeBtn').title = t('close');
+  }
+
+  function parseLines(content) {
+    return String(content || '').split(/\r?\n/).map((raw) => {
+      const m = raw.match(/^(\s*[-*]\s*)\[([ xX])\]\s?(.*)$/);
+      if (m) return { kind: 'check', done: m[2].toLowerCase() === 'x', text: m[3] };
+      return { kind: 'text', text: raw };
+    });
+  }
+
+  function serializeLines(lines) {
+    return lines.map((l) => (l.kind === 'check' ? `- [${l.done ? 'x' : ' '}] ${l.text}` : l.text)).join('\n');
+  }
+
+  function renderProgress() {
+    if (!note) return;
+    const lines = parseLines(note.content);
+    const checks = lines.filter((l) => l.kind === 'check');
+    if (checks.length > 0) {
+      const done = checks.filter((l) => l.done).length;
+      $('progRow').hidden = false;
+      $('progLabel').textContent = t('doneCount', { done, total: checks.length });
+      $('progFill').style.width = `${Math.round((done / checks.length) * 100)}%`;
+    } else {
+      $('progRow').hidden = true;
+    }
+  }
+
+  function renderSwatches() {
+    const cur = (note && note.color) || 'butter';
+    $('swatches').innerHTML = COLORS.map((c) =>
+      `<button type="button" class="dot${c === cur ? ' on' : ''}" data-c="${c}" title="${c}"></button>`
+    ).join('');
+  }
+
+  function renderHybrid(focusIndex = -1, cursorAtEnd = true) {
+    if (!note) return;
+    const list = $('hybridList');
+    const lines = parseLines(note.content);
+    if (!lines.length) lines.push({ kind: 'text', text: '' });
+    list.innerHTML = '';
+
+    lines.forEach((line, idx) => {
+      const row = document.createElement('div');
+      row.className = 'h-row' + (line.kind === 'check' && line.done ? ' done' : '');
+
+      if (line.kind === 'check') {
+        const box = document.createElement('button');
+        box.type = 'button';
+        box.className = 'h-chk';
+        box.textContent = line.done ? '✓' : '';
+        box.addEventListener('click', () => {
+          lines[idx].done = !lines[idx].done;
+          note.content = serializeLines(lines);
+          renderProgress();
+          renderHybrid();
+          toggleCheckBackend(idx);
+        });
+        row.appendChild(box);
+      }
+
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.className = 'h-inp';
+      inp.value = line.text;
+      inp.placeholder = line.kind === 'check' ? t('todoPh') : (idx === 0 ? t('bodyPh') : '');
+      inp.addEventListener('input', () => {
+        lines[idx].text = inp.value;
+        // Convert "- [ ] " typed on a plain text line into a live checkbox!
+        if (line.kind === 'text' && /^\s*[-*]\s*\[([ xX])\]\s/.test(inp.value)) {
+          const m = inp.value.match(/^\s*[-*]\s*\[([ xX])\]\s(.*)$/);
+          if (m) {
+            lines[idx] = { kind: 'check', done: m[1].toLowerCase() === 'x', text: m[2] };
+            note.content = serializeLines(lines);
+            scheduleSave();
+            renderProgress();
+            renderHybrid(idx, true);
+            return;
+          }
+        }
+        note.content = serializeLines(lines);
+        scheduleSave();
+      });
+      inp.addEventListener('keydown', (e) => {
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const nextKind = line.kind === 'check' ? 'check' : 'text';
+          lines.splice(idx + 1, 0, { kind: nextKind, done: false, text: '' });
+          note.content = serializeLines(lines);
+          scheduleSave();
+          renderProgress();
+          renderHybrid(idx + 1, true);
+        } else if (e.key === 'Backspace' && inp.value === '' && lines.length > 1) {
+          e.preventDefault();
+          if (line.kind === 'check') {
+            lines[idx] = { kind: 'text', text: '' };
+            note.content = serializeLines(lines);
+            scheduleSave();
+            renderProgress();
+            renderHybrid(idx, true);
+          } else {
+            lines.splice(idx, 1);
+            note.content = serializeLines(lines);
+            scheduleSave();
+            renderProgress();
+            renderHybrid(Math.max(0, idx - 1), true);
+          }
+        } else if (e.key === 'ArrowUp' && idx > 0) {
+          e.preventDefault();
+          const prev = list.querySelectorAll('.h-inp')[idx - 1];
+          if (prev) prev.focus();
+        } else if (e.key === 'ArrowDown' && idx < lines.length - 1) {
+          e.preventDefault();
+          const next = list.querySelectorAll('.h-inp')[idx + 1];
+          if (next) next.focus();
+        }
+      });
+
+      row.appendChild(inp);
+      list.appendChild(row);
+    });
+
+    if (focusIndex >= 0) {
+      const inputs = list.querySelectorAll('.h-inp');
+      const target = inputs[Math.min(focusIndex, inputs.length - 1)];
+      if (target) {
+        target.focus();
+        if (cursorAtEnd) target.selectionStart = target.selectionEnd = target.value.length;
+      }
+    }
+  }
+
+  function renderAll() {
+    if (!note) return;
+    document.documentElement.dataset.color = note.color || 'butter';
+    $('sheet').dataset.pattern = note.pattern || 'plain';
+    document.title = note.title || 'Sticky Note';
+    if (document.activeElement !== $('titleInput')) $('titleInput').value = note.title || '';
+    if (document.activeElement !== $('rawEditor')) $('rawEditor').value = note.content || '';
+    $('hybridList').hidden = rawMode;
+    $('rawEditor').hidden = !rawMode;
+    renderSwatches();
+    renderProgress();
+    if (!rawMode) renderHybrid();
+    paintChrome();
+  }
+
+  function broadcastUpdate() {
+    if (bc && note) {
+      bc.postMessage({ type: 'note-updated', id: note.id, updated_at: Date.now() });
+    }
+  }
+
+  async function savePatch(patch) {
+    if (!note) return;
+    $('statusTxt').textContent = t('saving');
+    try {
+      const res = await fetch(apiUrl(`/api/sticky-notes/notes/${note.id}/update`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.note) {
+        note = data.note;
+        $('statusTxt').textContent = t('saved');
+        broadcastUpdate();
+      }
+    } catch {
+      $('statusTxt').textContent = '';
+    }
+  }
+
+  async function toggleCheckBackend(lineIndex) {
+    if (!note) return;
+    clearTimeout(saveTimer);
+    $('statusTxt').textContent = t('saving');
+    try {
+      const res = await fetch(apiUrl(`/api/sticky-notes/notes/${note.id}/toggle-check`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ line_index: lineIndex }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.note) {
+        note = data.note;
+        $('statusTxt').textContent = t('saved');
+        broadcastUpdate();
+      }
+    } catch {
+      $('statusTxt').textContent = '';
+    }
+  }
+
+  function scheduleSave() {
+    if (!note) return;
+    $('statusTxt').textContent = t('saving');
+    clearTimeout(saveTimer);
+    const snapshot = { title: note.title, content: note.content };
+    saveTimer = setTimeout(() => savePatch(snapshot), 300);
+  }
+
+  async function loadNote(id) {
+    try {
+      const res = await fetch(apiUrl(`/api/sticky-notes/notes/${id}/sync`), { method: 'POST', cache: 'no-store' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.note) {
+        note = data.note;
+        renderAll();
+        return true;
+      }
+    } catch {}
+    $('statusTxt').textContent = t('notFound');
+    return false;
+  }
+
+  // Events
+  $('swatches').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-c]');
+    if (!btn || !note) return;
+    const color = btn.dataset.c;
+    note.color = color;
+    document.documentElement.dataset.color = color;
+    renderSwatches();
+    savePatch({ color });
+  });
+
+  $('titleInput').addEventListener('input', () => {
+    if (!note) return;
+    note.title = $('titleInput').value;
+    document.title = note.title || 'Sticky Note';
+    scheduleSave();
+  });
+
+  $('rawEditor').addEventListener('input', () => {
+    if (!note) return;
+    note.content = $('rawEditor').value;
+    renderProgress();
+    scheduleSave();
+  });
+  $('rawEditor').addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') {
+      const ta = $('rawEditor');
+      const pos = ta.selectionStart;
+      const before = ta.value.slice(0, pos);
+      const lineStart = before.lastIndexOf('\n') + 1;
+      const curLine = before.slice(lineStart);
+      if (/^\s*[-*]\s*\[[ xX]\]\s/.test(curLine)) {
+        e.preventDefault();
+        const insert = '\n- [ ] ';
+        ta.value = ta.value.slice(0, pos) + insert + ta.value.slice(ta.selectionEnd);
+        ta.selectionStart = ta.selectionEnd = pos + insert.length;
+        note.content = ta.value;
+        renderProgress();
+        scheduleSave();
+      }
+    }
+  });
+
+  $('addCheckBtn').addEventListener('click', () => {
+    if (!note) return;
+    if (rawMode) {
+      const ta = $('rawEditor');
+      const prefix = ta.value && !ta.value.endsWith('\n') ? '\n' : '';
+      ta.value = ta.value + prefix + '- [ ] ';
+      note.content = ta.value;
+      ta.focus();
+      ta.selectionStart = ta.selectionEnd = ta.value.length;
+      renderProgress();
+      scheduleSave();
+    } else {
+      const lines = parseLines(note.content);
+      if (lines.length === 1 && lines[0].kind === 'text' && lines[0].text === '') {
+        lines[0] = { kind: 'check', done: false, text: '' };
+      } else {
+        lines.push({ kind: 'check', done: false, text: '' });
+      }
+      note.content = serializeLines(lines);
+      renderProgress();
+      renderHybrid(lines.length - 1, true);
+      scheduleSave();
+    }
+  });
+
+  $('modeBtn').addEventListener('click', () => {
+    rawMode = !rawMode;
+    renderAll();
+    if (rawMode) $('rawEditor').focus();
+  });
+
+  $('pinTopBtn').addEventListener('click', async () => {
+    const next = !pinnedTop;
+    pinnedTop = next;
+    paintChrome();
+    try {
+      await fetch('/__ihub/window/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ always_on_top: next }),
+      });
+    } catch {}
+  });
+
+  $('openFullBtn').addEventListener('click', async () => {
+    const id = note ? note.id : '';
+    try {
+      const res = await fetch('/__ihub/window/open-full', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: id ? `note=${id}` : '' }),
+      });
+      if (res.ok) return;
+    } catch {}
+    window.open(apiUrl(id ? `/?note=${id}` : '/'), '_blank', 'noopener,noreferrer');
+  });
+
+  $('closeBtn').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/__ihub/window/close', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.closed) return;
+    } catch {}
+    window.close();
+  });
+
+  if (bc) {
+    bc.addEventListener('message', (e) => {
+      const m = e.data;
+      if (m && m.type === 'note-updated' && note && Number(m.id) === Number(note.id)) {
+        if (document.activeElement !== $('titleInput') && document.activeElement !== $('rawEditor') && !document.activeElement?.classList?.contains('h-inp')) {
+          loadNote(note.id);
+        }
+      }
+    });
+  }
+
+  window.addEventListener('focus', () => {
+    if (note && document.activeElement === document.body) {
+      loadNote(note.id);
+    }
+  });
+
+  window.addEventListener('message', (e) => {
+    const m = e.data;
+    if (m && typeof m === 'object' && (m.type === 'ihub:theme' || m.type === 'ihb:theme')) {
+      applyTheme(m.theme);
+    }
+  });
+
+  async function bootstrap() {
+    const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+    applyTheme(prefersLight ? 'light' : 'dark');
+    try {
+      const [settingsRes, themeRes] = await Promise.all([
+        fetch(apiUrl('/api/settings'), { cache: 'no-store' }).catch(() => null),
+        fetch('/__ihub/theme', { cache: 'no-store' }).catch(() => null),
+      ]);
+      if (settingsRes && settingsRes.ok) {
+        const p = await settingsRes.json();
+        const s = p.settings || p || {};
+        lang = String(s.ui_language || '').toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
+      }
+      if (themeRes && themeRes.ok) {
+        const th = await themeRes.json();
+        if (th.theme === 'light' || th.theme === 'dark') applyTheme(th.theme);
+      }
+    } catch {}
+    document.documentElement.lang = lang;
+    paintChrome();
+
+    const params = new URLSearchParams(location.search);
+    const id = Number(params.get('id'));
+    if (id > 0) {
+      await loadNote(id);
+    } else {
+      try {
+        const res = await fetch(apiUrl('/api/sticky-notes/notes?limit=1'), { cache: 'no-store' });
+        const data = await res.json();
+        if (data.items && data.items.length) {
+          await loadNote(data.items[0].id);
+        }
+      } catch {}
+    }
+  }
+
+  bootstrap();
+})();
+</script>
+</body>
+</html>
